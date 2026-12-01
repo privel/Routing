@@ -1,6 +1,6 @@
 # Agent prompts
 
-Use the five role prompts after Stage 1 sign-off. Each one carries scope instructions and can be sent independently. Give the agent access to the project folder, approved contract and agreed integration base.
+Use the role prompts from the prepared develop branch. The project owner approved this starting version. Each one carries scope instructions and can be sent independently. Give the agent access to the project folder, approved contract and agreed integration base.
 
 | Role | Prompt |
 |---|---|

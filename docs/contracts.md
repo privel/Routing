@@ -1,6 +1,6 @@
-# Stage 1 shared contract proposal
+# Stage 1 shared contracts
 
-Status: proposed for team sign-off. The signatures below describe the interface to agree before implementation. Shared types belong to Developer 1.
+Status: starting version accepted by the project owner. The implementation is in the Developer 1 modules. Shared types belong to Developer 1.
 
 ## Boundaries and ownership
 
@@ -17,7 +17,7 @@ Domain owns data and algorithms. Application owns orchestration, execution state
 ## Domain data and units
 
 - Distances are km, times are finite minutes from simulation start, loads and station inventory are integer scooter counts. IDs remain opaque strings. Use `Period = Literal["morning", "daytime", "evening", "night"]` and `CostKind = Literal["minutes", "distance"]`. A fixed benchmark period selects one edge weight table per run.
-- `Node(id, x_km=None, y_km=None)`, `Edge(id, from_node_id, to_node_id, distance_km, travel_minutes)`, `Station(id, node_id, available, target)`, `Truck(id, start_node_id, capacity, initial_load)`, `ClosureEvent(at_minute, edge_ids)`. Edge times map all four periods to positive weights. Store directed edges by ID and provide outgoing adjacency. Coordinates are optional.
+- `Node(id, x_km=None, y_km=None)`, `Edge(id, from_node_id, to_node_id, distance_km, travel_minutes)`, `Station(id, node_id, available, target)`, `Truck(id, start_node_id, capacity, initial_load)`, `ClosureEvent(at_minute, edge_ids)`. Edge times map all four periods to positive weights. Store directed edges by ID and provide outgoing adjacency. Graph.nodes and Graph.edges are read-only ID mappings. An isolated node has empty outgoing adjacency. Coordinates are optional.
 - `Scenario(id, difficulty, period, deadline_minutes, graph, stations, trucks, events)`. Snapshot state stores `minute`, closed edge IDs, stock by station, and observed trucks with their node or active traversal, load and ordered remaining stops. Keep future events in the simulation's input queue, outside router and online planner inputs.
 - `Path(edge_ids: tuple[str, ...], minutes: float, distance_km: float)`. `StopIntent(station_id, pickup=0, drop=0)`. `AllocationPlan(stops_by_truck, unresolved_deficit_by_station)`. `ExecutedStop(intent, edge_ids, arrival_minute)` stores the actual incoming path. `Traversal(edge_id, depart_minute, arrive_minute)` records travel timing.
 - `SimulationResult(executed_stops_by_truck, final_stock_by_station, final_load_by_truck, traversals_by_truck, pending_stops_by_truck, event_log, failure_reasons)`. Preserve valid partial diagnostics for unreachable cases. Keep traces in internal results and reports.
@@ -57,8 +57,8 @@ A same-node router query returns an empty path with zero costs. A disconnected q
 - Top-level case keys are `version`, `id`, `difficulty`, `period`, `day_type`, `deadline_minutes`, `synthetic`, `distance_model`, `nodes`, `edges`, `stations`, `trucks` and `events`. Generated cases may contain `seed` and stations may contain `kind`. Required inputs consumed by the evaluator use version 2, weekday, and weighted_graph. The manifest also needs case identity and classification for reporting. Preserve benchmark spellings at the adapter.
 - JSON edges use `from`, `to`, `distance_km` and `travel_minutes`. Stops use `station_id`, optional integer `pickup`/`drop`, and team-required ordered `edge_ids`. Serialize only `{"routes": [{"truck_id": "...", "stops": [...]}]}`. Emit `[]` for a same-node stop. Put timing and diagnosis in reports, outside the evaluator payload.
 - Use `edge_submitted_detour` as the first official evaluator fixture. Replay its fixed explicit control answer with `edge_ids: []` filled for the first stop. Expected complete, zero unmet, 3.4 km, 8 minutes. Use `edge_closure_at_junction` and `edge_closure_during_traversal` for event-order regression.
-- Define `Solver` as the composition root's function from `Scenario` to `SimulationResult`. The runner loads and solves, gates full explicit paths and outcome status, exports, invokes the evaluator, and preserves diagnostics. The UI displays allocation plan, route sheets with travel times, and both metrics, plus simulation events.
+- Define `Solver` as the composition root's function from `Scenario` to `SimulationResult`. The runner loads and solves, gates full explicit paths and outcome status, exports, invokes the evaluator, and preserves diagnostics. The UI displays allocation plan, route sheets with travel times, and both metrics, plus simulation events. The composition root can pass the AllocationPlan separately when preparing the UI view.
 
 ## Stage 1 sign-off
 
-All five owners confirm ownership, data shapes, call boundaries, event timing and the first fixture. Developer 1 records the integration base revision and shared smoke-test results in the progress log. Developer 5 confirms runner command and reporting columns. Amendments are reviewed by affected owners before implementation.
+The project owner authorized starting with the current contracts. Developer 1 records the integration base and smoke-test results in the progress log. Developer 5 owns the runner command and reporting columns. Send concrete amendments to the affected owners before implementation.
