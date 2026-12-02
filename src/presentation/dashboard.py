@@ -143,13 +143,21 @@ def network_chart(scenario: Scenario, run: DashboardRun, closed: set[str], minut
         roads(traversed, truck, color, 4)
     roads(sorted(closed), "Closed roads", "#c33743", 3, "dot")
 
+    stock = {station.id: station.available for station in scenario.stations.values()}
+    loads = {truck.id: truck.initial_load for truck in scenario.trucks.values()}
+    for visit in run.visits:
+        if visit["Arrival (min)"] <= minute + 1e-9:
+            transferred = visit["Pickup"] - visit["Drop"]
+            stock[visit["Station"]] -= transferred
+            loads[visit["Truck"]] += transferred
+
     stations = sorted(scenario.stations.values(), key=lambda station: station.id)
     if stations:
         xs, ys = zip(*(xy[station.node_id] for station in stations))
         chart.add_scatter(x=xs, y=ys, mode="markers+text", name="Stations",
-                          text=[station.id for station in stations], textposition="top center",
+                          text=[f"{s.id} · {stock[s.id]}/{s.target}" for s in stations], textposition="top center",
                           marker={"size": 10, "color": "#142b42"},
-                          hovertext=[f"{s.id} · start {s.available} · target {s.target}" for s in stations],
+                          hovertext=[f"{s.id} · current {stock[s.id]} · start {s.available} · target {s.target}" for s in stations],
                           hoverinfo="text")
     truck_x, truck_y, truck_ids = [], [], []
     for truck in sorted(scenario.trucks.values(), key=lambda item: item.id):
@@ -165,7 +173,7 @@ def network_chart(scenario: Scenario, run: DashboardRun, closed: set[str], minut
             position = tuple(a + (b - a) * ratio for a, b in zip(source, target, strict=True))
         truck_x.append(position[0])
         truck_y.append(position[1])
-        truck_ids.append(truck.id)
+        truck_ids.append(f"{truck.id} · load {loads[truck.id]}")
     chart.add_scatter(x=truck_x, y=truck_y, mode="markers+text", name="Trucks", text=truck_ids,
                       textposition="bottom center", marker={"size": 12, "symbol": "diamond",
                                                             "color": "#e38e23"})

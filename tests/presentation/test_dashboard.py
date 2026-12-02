@@ -40,3 +40,18 @@ def test_map_places_truck_halfway_along_active_edge():
     truck = next(trace for trace in chart.data if trace.name == "Trucks")
     assert truck.x[0] == pytest.approx((coords["a"][0] + coords["b"][0]) / 2)
     assert truck.y[0] == pytest.approx((coords["a"][1] + coords["b"][1]) / 2)
+
+
+@pytest.mark.parametrize(("minute", "station_label", "truck_label"), [
+    (2, "s · 3/4", "t · load 1"),
+    (4, "s · 4/4", "t · load 0"),
+])
+def test_playback_inventory_changes_on_arrival(
+    minute: float, station_label: str, truck_label: str,
+) -> None:
+    pytest.importorskip("plotly")
+    scenario, plan, result = sample()
+    chart = network_chart(scenario, project_view(scenario, plan, result), set(), minute)
+    labels = {trace.name: trace.text for trace in chart.data}
+    assert labels["Stations"] == (station_label,)
+    assert labels["Trucks"] == (truck_label,)
