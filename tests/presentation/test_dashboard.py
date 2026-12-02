@@ -5,6 +5,7 @@ from src.domain.models import (
     AllocationPlan, Edge, ExecutedStop, Node, Scenario, SimulationEvent, SimulationResult,
     Station, StopIntent, Traversal, Truck,
 )
+from src.presentation import dashboard
 from src.presentation.dashboard import network_chart, positions, project_view
 
 
@@ -55,3 +56,55 @@ def test_playback_inventory_changes_on_arrival(
     labels = {trace.name: trace.text for trace in chart.data}
     assert labels["Stations"] == (station_label,)
     assert labels["Trucks"] == (truck_label,)
+
+
+def _playback_app(scenario: "Scenario", run: "dashboard.DashboardRun") -> None:
+    from src.presentation.dashboard import _show_playback
+
+    _show_playback(scenario, run, None)
+
+
+def test_playback_controls_advance_pause_seek_and_restart(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("plotly")
+    app_test = pytest.importorskip("streamlit.testing.v1")
+    scenario, plan, result = sample()
+    now = 0.0
+    monkeypatch.setattr(dashboard, "monotonic", lambda: now)
+    app = app_test.AppTest.from_function(_playback_app, args=(scenario, project_view(scenario, plan, result)))
+
+    app.run()
+    assert app.button[0].label == "Play"
+    assert app.slider[0].value == 4.0
+
+    app.button[0].click().run()
+    assert app.button[0].label == "Pause"
+    assert app.slider[0].proto.disabled
+    assert app.slider[0].value == 0.0
+
+    now = 1.0
+    app.selectbox[0].select(2.0).run()
+    assert app.slider[0].value == 1.0
+
+    now = 1.5
+    app.button[0].click().run()
+    assert app.button[0].label == "Play"
+    assert not app.slider[0].proto.disabled
+    assert app.slider[0].value == 2.0
+
+    now = 5.0
+    app.run()
+    assert app.slider[0].value == 2.0
+    app.button[0].click().run()
+    assert app.slider[0].value == 2.0
+    app.button[0].click().run()
+
+    app.slider[0].set_value(3.0).run()
+    assert app.button[0].label == "Play"
+    assert app.slider[0].value == 3.0
+
+    app.button[0].click().run()
+    now = 6.0
+    app.run()
+    assert not app.exception
+    assert app.button[0].label == "Play"
+    assert app.slider[0].value == 4.0

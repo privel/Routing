@@ -6,6 +6,7 @@ import json
 from dataclasses import dataclass
 from math import cos, nextafter, sin, tau
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 from src.application.metrics import collect_metrics
@@ -184,6 +185,82 @@ def network_chart(scenario: Scenario, run: DashboardRun, closed: set[str], minut
     return chart
 
 
+@dataclass
+class _Playback:
+    minute: float
+    speed: float
+    last_tick: float | None = None
+
+    def advance(self, now: float, maximum: float) -> None:
+        if self.last_tick is not None:
+            self.minute = min(maximum, self.minute + (now - self.last_tick) * self.speed)
+            self.last_tick = now if self.minute < maximum else None
+
+
+def _show_playback(
+    scenario: Scenario, run: DashboardRun, events: tuple[ClosureEvent, ...] | None,
+) -> None:
+    import streamlit as st
+
+    maximum = max(run.makespan_minutes, *(float(e["Minute"]) for e in run.events), 0.1)
+    schedule = scenario.events if events is None else events
+    run_key = (scenario.id, run.method, events, maximum)
+    state = st.session_state
+    if state.get("playback_run") != run_key:
+        state["playback_run"] = run_key
+        state["playback"] = _Playback(maximum, state.get("playback_speed", 1.0))
+    playback: _Playback = state["playback"]
+
+    def toggle_playback() -> None:
+        now = monotonic()
+        if playback.last_tick is not None:
+            playback.advance(now, maximum)
+            playback.last_tick = None
+        else:
+            if playback.minute >= maximum:
+                playback.minute = 0.0
+            playback.last_tick = now
+
+    def change_speed() -> None:
+        playback.advance(monotonic(), maximum)
+        playback.speed = state["playback_speed"]
+
+    def seek() -> None:
+        playback.minute = state["playback_minute"]
+
+    tick_interval = 0.2 if playback.last_tick is not None else None
+
+    @st.fragment(run_every=tick_interval)
+    def render() -> None:
+        playback.advance(monotonic(), maximum)
+        playing = playback.last_tick is not None
+        if playing != (tick_interval is not None):
+            st.rerun()  # Register or clear the timer when playback starts or stops.
+
+        # Keep timer-driven slider updates separate from manual seeks.
+        slider_key = "playback_progress" if playing else "playback_minute"
+        if state.get(slider_key) != playback.minute:
+            state[slider_key] = playback.minute
+        button, speed, timeline = st.columns((2, 2, 8), vertical_alignment="bottom")
+        button.button(
+            "Pause" if playing else "Play", key="playback_toggle",
+            on_click=toggle_playback, width="stretch",
+        )
+        speed.selectbox(
+            "Speed", (1.0, 0.5, 2.0, 4.0, 8.0), format_func=lambda value: f"{value:g}×",
+            key="playback_speed", on_change=change_speed,
+        )
+        timeline.slider(
+            "Playback minute", 0.0, maximum, step=min(maximum, 0.1),
+            key=slider_key, disabled=playing, on_change=None if playing else seek,
+        )
+        closed = {edge for event in schedule if event.at_minute <= playback.minute + 1e-9
+                  for edge in event.edge_ids}
+        st.plotly_chart(network_chart(scenario, run, closed, playback.minute), width="stretch")
+
+    render()
+
+
 def show_dashboard(benchmark_dir: Path, summary_path: Path, *, project: Any, import_error: str) -> None:
     import streamlit as st
 
@@ -252,11 +329,7 @@ def show_dashboard(benchmark_dir: Path, summary_path: Path, *, project: Any, imp
     ), strict=True):
         column.metric(label, value)
 
-    maximum = max(run.makespan_minutes, *(float(e["Minute"]) for e in run.events), 0.1)
-    minute = st.slider("Playback minute", 0.0, maximum, maximum, min(maximum, 0.1), key=f"minute-{case_id}-{mode}")
-    schedule = scenario.events if events is None else events
-    closed = {edge for event in schedule if event.at_minute <= minute + 1e-9 for edge in event.edge_ids}
-    st.plotly_chart(network_chart(scenario, run, closed, minute), width="stretch")
+    _show_playback(scenario, run, events)
 
     route_tab, allocation_tab, inventory_tab, event_tab = st.tabs(
         ("Route sheets", "Allocation", "Inventory", "Events")
