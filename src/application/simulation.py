@@ -281,9 +281,13 @@ class Simulation:
             if route_source != target_node_id:
                 raise ValueError("A* returned a path with the wrong target")
 
+            state.route_remaining = path.edge_ids
+            if not start_next_edge(truck_id):
+                return False
+
             event_log.append(
                 SimulationEvent(
-                    kind="replan",
+                    kind="reroute",
                     at_minute=clock,
                     truck_id=truck_id,
                     node_id=state.node_id,
@@ -291,20 +295,33 @@ class Simulation:
                     replacement_edge_ids=tuple(path.edge_ids),
                 )
             )
-            state.route_remaining = path.edge_ids
-            return start_next_edge(truck_id)
+            return True
 
-        def process_idle_trucks() -> None:
-            for truck_id in sorted(states):
-                state = states[truck_id]
-                if state.finished or state.active_edge_id is not None:
-                    continue
-                if state.remaining_stops:
-                    intent = state.remaining_stops[0]
-                    route_to_stop(truck_id, intent)
+        def finish_edge(truck_id: str, edge_id: str) -> None:
+            state = states[truck_id]
+            edge = graph.edge(edge_id)
+            state.active_edge_id = None
+            state.node_id = edge.to_node_id
+            traversals[truck_id] = traversals[truck_id] + (
+                Traversal(edge_id=edge_id, depart_minute=state.active_depart, arrive_minute=clock),
+            )
+            state.incoming_edge_ids.append(edge_id)
+
+            if state.route_remaining:
+                if any(edge_id in closed for edge_id in state.route_remaining):
+                    replan_current_stop(truck_id)
                 else:
-                    state.finished = True
+                    start_next_edge(truck_id)
+            elif state.current_stop is not None:
+                target_node_id = scenario.stations[state.current_stop.station_id].node_id
+                if state.node_id != target_node_id:
+                    fail(truck_id, f"stop {state.current_stop.station_id} is not reachable")
+                else:
+                    execute_stop(truck_id, state.current_stop)
+            else:
+                state.finished = True
 
+        truck_order = sorted(states)
         while True:
             closed, due_events = driver.apply_due(clock, closed)
             for event in due_events:
@@ -318,46 +335,19 @@ class Simulation:
                 for state in states.values():
                     state.replan_mode = True
 
-            arrivals = sorted(
-                (
-                    truck_id
-                    for truck_id, state in states.items()
-                    if state.active_edge_id is not None
-                    and abs(state.active_arrival - clock) <= EPSILON
-                ),
-            )
-            for truck_id in arrivals:
+            for truck_id in truck_order:
                 state = states[truck_id]
                 edge_id = state.active_edge_id
-                if edge_id is None:
-                    continue
-                edge = graph.edge(edge_id)
-                state.active_edge_id = None
-                state.node_id = edge.to_node_id
-                traversals[truck_id] = traversals[truck_id] + (
-                    Traversal(
-                        edge_id=edge_id,
-                        depart_minute=state.active_depart,
-                        arrive_minute=clock,
-                    ),
-                )
-                state.incoming_edge_ids.append(edge_id)
+                if edge_id is not None and abs(state.active_arrival - clock) <= EPSILON:
+                    finish_edge(truck_id, edge_id)
 
-                if state.route_remaining:
-                    if any(edge_id in closed for edge_id in state.route_remaining):
-                        replan_current_stop(truck_id)
-                    else:
-                        start_next_edge(truck_id)
-                elif state.current_stop is not None:
-                    target_node_id = scenario.stations[state.current_stop.station_id].node_id
-                    if state.node_id != target_node_id:
-                        fail(truck_id, f"stop {state.current_stop.station_id} is not reachable")
-                    else:
-                        execute_stop(truck_id, state.current_stop)
-                else:
-                    state.finished = True
-
-            process_idle_trucks()
+                # Stops at the current node take no time. Keep processing this
+                # truck until it departs, runs out of stops, or fails.
+                while state.active_edge_id is None and not state.finished:
+                    if not state.remaining_stops:
+                        state.finished = True
+                        break
+                    route_to_stop(truck_id, state.remaining_stops[0])
 
             active_arrivals = [
                 state.active_arrival

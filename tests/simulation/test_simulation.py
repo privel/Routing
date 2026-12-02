@@ -146,6 +146,7 @@ def test_exact_at_entry_closure_is_applied_before_departure() -> None:
     assert result.executed_stops_by_truck["v0"][0].edge_ids == ("AD", "DB")
     assert result.traversals_by_truck["v0"][-1].arrive_minute == 2
     assert any(event.kind == "replan" for event in result.event_log)
+    assert not any(event.kind == "reroute" for event in result.event_log)
 
 
 def test_closure_during_traversal_finishes_active_edge_then_replans_at_next_node() -> None:
@@ -183,9 +184,10 @@ def test_closure_during_traversal_finishes_active_edge_then_replans_at_next_node
     assert result.executed_stops_by_truck["v0"][0].edge_ids == ("AB", "BD", "DC")
     assert replanner.calls[0][0:2] == ("B", "C")
     assert replanner.calls[0][2] == frozenset({"BC"})
-    replan = next(event for event in result.event_log if event.kind == "replan")
-    assert replan.node_id == "B"
-    assert replan.replacement_edge_ids == ("BD", "DC")
+    (reroute,) = (event for event in result.event_log if event.kind == "reroute")
+    assert reroute.node_id == "B"
+    assert reroute.edge_ids == ("BC",)
+    assert reroute.replacement_edge_ids == ("BD", "DC")
 
 
 def test_closure_exactly_at_junction_arrival_applies_before_next_departure() -> None:
@@ -240,6 +242,59 @@ def test_empty_path_stop_executes_at_current_node() -> None:
     assert executed.arrival_minute == 0
     assert result.final_stock_by_station == {"s": 1}
     assert result.final_load_by_truck == {"v0": 0}
+
+
+def test_pickup_at_start_is_followed_by_delivery_without_waiting() -> None:
+    test_scenario = scenario(
+        ("A", "B"),
+        (edge("AB", "A", "B"),),
+        (Station("pickup", "A", 4, 0), Station("delivery", "B", 0, 4)),
+        (Truck("v0", "A", capacity=10, initial_load=0),),
+    )
+    pickup = StopIntent("pickup", pickup=4)
+    delivery = StopIntent("delivery", drop=4)
+    plan = AllocationPlan({"v0": (pickup, delivery)}, {})
+    router = RouterDouble({("A", "B"): ("AB",)})
+
+    result = Simulation.run(test_scenario, plan, initial_router=router, replanner=router)
+
+    assert [
+        (stop.intent, stop.edge_ids, stop.arrival_minute)
+        for stop in result.executed_stops_by_truck["v0"]
+    ] == [
+        (pickup, (), 0.0),
+        (delivery, ("AB",), 1.0),
+    ]
+    assert result.traversals_by_truck["v0"][0].depart_minute == 0.0
+    assert result.final_stock_by_station == {"pickup": 0, "delivery": 4}
+    assert result.final_load_by_truck == {"v0": 0}
+    assert result.pending_stops_by_truck == {"v0": ()}
+    assert result.failure_reasons == ()
+
+
+def test_consecutive_same_node_stops_keep_truck_order_after_simultaneous_arrivals() -> None:
+    test_scenario = scenario(
+        ("A", "B", "C"),
+        (edge("AC", "A", "C"), edge("BC", "B", "C")),
+        (Station("first", "C", 1, 0), Station("shared", "C", 1, 0)),
+        (Truck("v1", "B", 10, 0), Truck("v0", "A", 10, 0)),
+    )
+    first = StopIntent("first", pickup=1)
+    shared = StopIntent("shared", pickup=1)
+    plan = AllocationPlan({"v0": (first, shared), "v1": (shared,)}, {})
+    router = RouterDouble({("A", "C"): ("AC",), ("B", "C"): ("BC",)})
+
+    result = Simulation.run(test_scenario, plan, initial_router=router, replanner=router)
+
+    assert [
+        (stop.intent, stop.edge_ids, stop.arrival_minute)
+        for stop in result.executed_stops_by_truck["v0"]
+    ] == [
+        (first, ("AC",), 1.0),
+        (shared, (), 1.0),
+    ]
+    assert result.final_load_by_truck == {"v0": 2, "v1": 0}
+    assert result.pending_stops_by_truck == {"v0": (), "v1": (shared,)}
 
 
 def test_late_arrival_leaves_work_pending() -> None:
@@ -532,9 +587,9 @@ def test_closing_active_edge_finishes_it_and_replans_from_destination() -> None:
     )
     assert replanner.calls[0][0:2] == ("B", "C")
     assert replanner.calls[0][2] == frozenset({"AB", "BC"})
-    replan = next(event for event in result.event_log if event.kind == "replan")
-    assert replan.node_id == "B"
-    assert replan.replacement_edge_ids == ("BD", "DC")
+    reroute = next(event for event in result.event_log if event.kind == "reroute")
+    assert reroute.node_id == "B"
+    assert reroute.replacement_edge_ids == ("BD", "DC")
 
 
 def test_events_none_replays_scenario_calendar() -> None:
@@ -692,3 +747,4 @@ def test_closure_during_active_edge_then_unreachable_stop_is_pending() -> None:
     assert result.pending_stops_by_truck["v0"] == (StopIntent("s", drop=1),)
     assert any("unreachable" in reason for reason in result.failure_reasons)
     assert replanner.calls[0][0:2] == ("B", "C")
+    assert not any(event.kind == "reroute" for event in result.event_log)
