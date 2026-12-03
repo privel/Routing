@@ -3,7 +3,7 @@
 ## Team launch
 
 1. Follow [AGENTS.md](AGENTS.md) and assign one person to each developer role.
-2. Read [the shared contract proposal](docs/contracts.md). Stage 1 ends when all five owners approve it and Developer 1 supplies the shared Python types, interfaces, and integration fixture. This document proposes contracts; it does not record approval.
+2. Use [the Stage 1 contracts](docs/contracts.md) and shared Python types on the integration base. The project owner selected this starting version so feature work can begin. Record proposed amendments as they arise.
 3. Give each developer their [standalone prompt](prompts/README.md). Stages 2–6 may start together once Stage 1 passes. Use fixture data and test doubles for dependencies that are still in development.
 4. Track decisions, merge readiness, test evidence, and blockers in the [progress log](PROGRESS_LOG.md).
 
@@ -12,7 +12,7 @@
 | Stage | Owner | Start condition and work | Exit evidence |
 |---|---|---|---|
 | 0. Benchmark analysis | Developer 1 with Developer 5 | Read the lecture, rules, manifest, evaluator, saved results, and control cases. | Verified input/output contract, baseline, and evaluation limits. Completed in the benchmark review. |
-| 1. Architecture and contracts | Developer 1, all five approve | After Stage 0. Agree types, ownership, fixtures, error semantics, entry points, and units. Set up Python, local `.venv`, requirements, pytest, and ignore rules. | Approved contracts, importable shared types and fixture, clean local smoke run on the integration base. |
+| 1. Architecture and contracts | Developer 1, project owner approves | After Stage 0. Agree types, ownership, fixtures, error semantics, entry points, and units. Set up Python, local `.venv`, requirements, pytest, and ignore rules. | Approved contracts, importable shared types and fixture, clean local smoke run on the integration base. |
 | 2. Models, graph, JSON adapter | Developer 1 | After Stage 1. Build on frozen types and test with real archive cases. | Directed graph and validated loading. Explicit solution serializer tested on a fixture. |
 | 3. Routing | Developer 2 | After Stage 1. Test independently with in-memory directed graphs. | Dijkstra and A* pass cost, path, closure, and reachability tests. |
 | 4. Allocation | Developer 3 | After Stage 1. Develop with a routing double, then verify against Stage 3. | Greedy produces deterministic, feasible stop assignments and reports unresolved demand. |
@@ -48,6 +48,6 @@ During Stage 1, Developers 2–5 can sketch tests and acceptance examples indepe
 | 3 December 2026, 08:50 | A designated member submits `TeamName.PDF` to Moodle. Include individual contributions, algorithm explanations, benchmark results, pros and cons, future work, the GitLab link and any confirmed functionality used from other teams. |
 | 3 December 2026, 11:00 | Defenses start. Check the instructors' schedule and auditorium. Prepare a 10-minute defense plus five minutes of questions. Budget the demo for a complete explicit route and an injected closure. |
 
-Keep GitLab private through the submission deadline. The team owner handles publication afterward. Make each developer able to explain their implementation and the full pipeline. Grading is 3% prototype and benchmark, 2% methodology, 2% individual contribution, 1% presentation, 1% pros and cons, 1% future work, and up to 1% bonus.
+The team develops on GitHub. The lecture lists a private GitLab repository through the submission deadline and a GitLab link in the presentation. The team owner handles submission and publication. Make each developer able to explain their implementation and the full pipeline. Grading is 3% prototype and benchmark, 2% methodology, 2% individual contribution, 1% presentation, 1% pros and cons, 1% future work, and up to 1% bonus.
 
 Sources are the lecture slides 15–25, the team context, `uniform_rules_for_everyone.txt`, and `benchmarks_v2.zip` (`README.md`, `benchmark.py`, `generate.py`, `test_benchmark.py`, the manifest and saved results).
