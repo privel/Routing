@@ -1,3 +1,0 @@
-# Stage 7 — Final validation and defense rehearsal
-
-From the local `.venv`, run the project tests, official evaluator controls, and a full paired explicit manifest run. Preserve scenario errors and incomplete results, and report paired km and makespan with sample counts. Verify a separate live closure during an active traversal, and save the recorded A* trace. Verify dashboard launch, timed route sheets and both metrics. Check the course deadlines, author contributions, slides and demo handoff. Report all command outcomes, artifact paths, deviations and readiness. Deliver evidence locally. Leave submission and repository visibility to the designated human owner.

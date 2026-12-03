@@ -1,3 +1,0 @@
-# Stage 0 — Benchmark analysis
-
-Read the lecture brief, uniform rules and archive without modifying them. Confirm the manifest hashes and counts, versioned case schema, directed graph, period deadlines, closure replay, explicit solution shape, output metrics and evaluator exit behavior. Trace Greedy candidate ordering, the route source and its baseline completion. Inspect the nine control answers. When required, replay stored results into a project temporary or output directory, or run the evaluator in memory. Report which observations came from code, actual replays and proposed comparison rules. Explain the separate online A* demonstration. Stage 0 is already recorded as done, so rerun this task when the benchmark version changes or the team needs a fresh review.
